@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICE-RAZOR/ROM@FLATLINE - Matrix Console</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap');
+        
+        :root {
+            --phosphor: #33ff33;
+            --phosphor-dim: #1a8c1a;
+            --phosphor-bright: #66ff66;
+            --phosphor-glow: rgba(51, 255, 51, 0.6);
+            --bg-dark: #0a0a0a;
+            --scanline: rgba(0, 0, 0, 0.3);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: var(--bg-dark);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'VT323', monospace;
+            overflow: hidden;
+        }
+        
+        /* CRT Screen Container */
+        .crt-container {
+            position: relative;
+            padding: 40px;
+            background: radial-gradient(ellipse at center, #1a1a1a 0%, #000 100%);
+            border-radius: 30px;
+            box-shadow: 
+                inset 0 0 100px rgba(0,0,0,0.9),
+                0 0 50px rgba(51, 255, 51, 0.1);
+        }
+        
+        /* Scanlines */
+        .crt-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                var(--scanline) 2px,
+                var(--scanline) 4px
+            );
+            pointer-events: none;
+            z-index: 100;
+            animation: scanlines 0.1s infinite linear;
+        }
+        
+        /* Screen flicker */
+        .crt-container::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: transparent;
+            pointer-events: none;
+            z-index: 101;
+            animation: flicker 0.05s infinite;
+        }
+        
+        @keyframes scanlines {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(4px); }
+        }
+        
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.98; }
+            75% { opacity: 0.96; }
+        }
+        
+        /* Main Terminal */
+        .terminal {
+            width: 800px;
+            background: var(--bg-dark);
+            border: 2px solid var(--phosphor);
+            position: relative;
+            box-shadow: 
+                0 0 10px var(--phosphor-glow),
+                inset 0 0 30px rgba(51, 255, 51, 0.05);
+            animation: borderPulse 4s infinite;
+        }
+        
+        @keyframes borderPulse {
+            0%, 100% { box-shadow: 0 0 10px var(--phosphor-glow), inset 0 0 30px rgba(51, 255, 51, 0.05); }
+            50% { box-shadow: 0 0 20px var(--phosphor-glow), inset 0 0 40px rgba(51, 255, 51, 0.1); }
+        }
+        
+        /* Header Section */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--phosphor-dim);
+        }
+        
+        .connection-info {
+            color: var(--phosphor);
+            font-size: 18px;
+            text-shadow: 0 0 10px var(--phosphor-glow);
+        }
+        
+        .connection-info .channel {
+            opacity: 0.8;
+        }
+        
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .status-icons {
+            display: flex;
+            gap: 8px;
+            color: var(--phosphor);
+            font-size: 16px;
+        }
+        
+        .new-user {
+            color: var(--phosphor);
+            font-size: 18px;
+            border: 1px solid var(--phosphor);
+            padding: 5px 15px;
+            animation: newUserBlink 1s infinite;
+        }
+        
+        @keyframes newUserBlink {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.5; }
+        }
+        
+        /* Dashed line decoration */
+        .dashed-line {
+            color: var(--phosphor-dim);
+            letter-spacing: 2px;
+        }
+        
+        /* Progress bar decoration */
+        .progress-decoration {
+            height: 8px;
+            margin: 10px 20px;
+            background: var(--bg-dark);
+            border: 1px solid var(--phosphor-dim);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .progress-decoration::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 30%;
+            background: linear-gradient(90deg, var(--phosphor-dim), var(--phosphor), var(--phosphor-dim));
+            animation: progressScan 3s infinite;
+        }
+        
+        @keyframes progressScan {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(400%); }
+        }
+        
+        /* Main Content Area */
+        .main-content {
+            margin: 20px;
+            border: 1px solid var(--phosphor);
+            padding: 20px;
+            min-height: 300px;
+            position: relative;
+            background: rgba(51, 255, 51, 0.02);
+        }
+        
+        .system-title {
+            color: var(--phosphor);
+            font-size: 20px;
+            margin-bottom: 30px;
+            text-shadow: 0 0 15px var(--phosphor-glow);
+            animation: textGlitch 5s infinite;
+        }
+        
+        @keyframes textGlitch {
+            0%, 95%, 100% { 
+                text-shadow: 0 0 15px var(--phosphor-glow);
+                transform: translateX(0);
+            }
+            96% { 
+                text-shadow: -3px 0 red, 3px 0 cyan;
+                transform: translateX(-2px);
+            }
+            97% { 
+                text-shadow: 3px 0 red, -3px 0 cyan;
+                transform: translateX(2px);
+            }
+            98% {
+                text-shadow: 0 0 15px var(--phosphor-glow);
+                transform: translateX(0);
+            }
+        }
+        
+        .console-output {
+            padding: 20px;
+            border: 1px solid var(--phosphor-dim);
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .console-output::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(51, 255, 51, 0.1), transparent);
+            animation: consoleScan 2s infinite;
+        }
+        
+        @keyframes consoleScan {
+            0% { left: -50%; }
+            100% { left: 100%; }
+        }
+        
+        .command-line {
+            color: var(--phosphor);
+            font-size: 18px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 8px var(--phosphor-glow);
+        }
+        
+        .dixie-rom {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--phosphor);
+            font-size: 18px;
+        }
+        
+        .dixie-rom .label {
+            background: var(--phosphor);
+            color: var(--bg-dark);
+            padding: 2px 10px;
+            animation: romFlash 0.5s infinite;
+        }
+        
+        @keyframes romFlash {
+            0%, 70%, 100% { opacity: 1; }
+            35% { opacity: 0.7; }
+        }
+        
+        .dixie-rom .warning {
+            color: var(--phosphor-bright);
+            animation: warningPulse 1s infinite;
+        }
+        
+        @keyframes warningPulse {
+            0%, 100% { text-shadow: 0 0 10px var(--phosphor-glow); }
+            50% { text-shadow: 0 0 20px var(--phosphor-bright), 0 0 30px var(--phosphor-glow); }
+        }
+        
+        /* Bottom Section */
+        .bottom-section {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px 20px;
+            gap: 20px;
+        }
+        
+        .data-panel {
+            flex: 1;
+        }
+        
+        .data-line {
+            color: var(--phosphor);
+            font-size: 16px;
+            margin-bottom: 8px;
+            text-shadow: 0 0 5px var(--phosphor-glow);
+        }
+        
+        .data-line.dim {
+            color: var(--phosphor-dim);
+        }
+        
+        .info-box {
+            border: 1px solid var(--phosphor-dim);
+            padding: 10px;
+            margin-top: 10px;
+        }
+        
+        .info-line {
+            color: var(--phosphor);
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        
+        .info-line.typing {
+            position: relative;
+        }
+        
+        .info-line.typing::after {
+            content: '█';
+            animation: cursorBlink 0.5s infinite;
+        }
+        
+        @keyframes cursorBlink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        
+        /* Arrow indicator */
+        .arrow-indicator {
+            color: var(--phosphor);
+            animation: arrowMove 1s infinite;
+        }
+        
+        @keyframes arrowMove {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(5px); }
+        }
+        
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .action-btn {
+            background: var(--bg-dark);
+            border: 2px solid var(--phosphor);
+            color: var(--phosphor);
+            padding: 10px 25px;
+            font-family: 'VT323', monospace;
+            font-size: 18px;
+            cursor: pointer;
+            text-shadow: 0 0 10px var(--phosphor-glow);
+            box-shadow: 0 0 5px var(--phosphor-glow);
+            transition: all 0.1s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .action-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(51, 255, 51, 0.3), transparent);
+            transition: left 0.3s;
+        }
+        
+        .action-btn:hover::before {
+            left: 100%;
+        }
+        
+        .action-btn:hover {
+            background: var(--phosphor);
+            color: var(--bg-dark);
+            text-shadow: none;
+            box-shadow: 0 0 20px var(--phosphor-glow);
+        }
+        
+        .action-btn.execute {
+            animation: executeReady 2s infinite;
+        }
+        
+        @keyframes executeReady {
+            0%, 100% { box-shadow: 0 0 5px var(--phosphor-glow); }
+            50% { box-shadow: 0 0 15px var(--phosphor-glow), 0 0 25px rgba(51, 255, 51, 0.3); }
+        }
+        
+        .action-btn.danger {
+            border-color: #ff3333;
+            color: #ff3333;
+            text-shadow: 0 0 10px rgba(255, 51, 51, 0.6);
+        }
+        
+        .action-btn.danger:hover {
+            background: #ff3333;
+            color: var(--bg-dark);
+        }
+        
+        /* Matrix Rain Effect */
+        .matrix-rain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: -1;
+            opacity: 0.1;
+            overflow: hidden;
+        }
+        
+        .rain-column {
+            position: absolute;
+            top: -100%;
+            font-family: 'VT323', monospace;
+            font-size: 14px;
+            color: var(--phosphor);
+            text-shadow: 0 0 10px var(--phosphor-glow);
+            animation: rain linear infinite;
+            writing-mode: vertical-rl;
+        }
+        
+        @keyframes rain {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(300vh); }
+        }
+        
+        /* Glitch overlay effect */
+        .glitch-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 200;
+            animation: glitchOverlay 10s infinite;
+        }
+        
+        @keyframes glitchOverlay {
+            0%, 94%, 100% { opacity: 0; }
+            95% { 
+                opacity: 1;
+                background: linear-gradient(
+                    0deg,
+                    transparent 0%,
+                    rgba(51, 255, 51, 0.1) 50%,
+                    transparent 100%
+                );
+                transform: translateY(-10%);
+            }
+            96% {
+                opacity: 0.5;
+                transform: translateY(10%);
+            }
+        }
+        
+        /* ICE Warning Effect */
+        .ice-warning {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            color: #ff0000;
+            text-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 300;
+            animation: iceAlert 8s infinite;
+        }
+        
+        @keyframes iceAlert {
+            0%, 85%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+            86% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+            87% { opacity: 0; }
+            88% { opacity: 1; transform: translate(-50%, -50%) scale(0.95); }
+            90% { opacity: 0; }
+        }
+        
+        /* Hacking Progress */
+        .hack-progress {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--phosphor), var(--phosphor-bright), var(--phosphor));
+            animation: hackProgress 15s infinite;
+            box-shadow: 0 0 10px var(--phosphor-glow);
+        }
+        
+        @keyframes hackProgress {
+            0% { width: 0%; }
+            80% { width: 87%; }
+            85% { width: 87%; background: #ff3333; }
+            90% { width: 23%; }
+            100% { width: 45%; }
+        }
+        
+        /* Hex Matrix & Log Container */
+        .matrix-log-container {
+            display: flex;
+            gap: 15px;
+            margin: 15px 0;
+        }
+        
+        .hex-matrix-panel, .live-log-panel {
+            flex: 1;
+            border: 1px solid var(--phosphor-dim);
+            background: rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        
+        .panel-header {
+            background: rgba(51, 255, 51, 0.1);
+            border-bottom: 1px solid var(--phosphor-dim);
+            padding: 5px 10px;
+            font-size: 12px;
+            color: var(--phosphor);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .blink-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--phosphor);
+            border-radius: 50%;
+            animation: dotBlink 0.8s infinite;
+        }
+        
+        .blink-dot.red {
+            background: #ff3333;
+            box-shadow: 0 0 8px #ff3333;
+        }
+        
+        @keyframes dotBlink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.2; }
+        }
+        
+        /* Hex Matrix */
+        .hex-matrix {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 11px;
+            color: var(--phosphor);
+            padding: 8px;
+            height: 120px;
+            overflow: hidden;
+            line-height: 1.4;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 2px 8px;
+        }
+        
+        .hex-cell {
+            text-align: center;
+            transition: all 0.1s;
+            text-shadow: 0 0 5px var(--phosphor-glow);
+        }
+        
+        .hex-cell.highlight {
+            color: var(--phosphor-bright);
+            text-shadow: 0 0 10px var(--phosphor-glow), 0 0 20px var(--phosphor-glow);
+            animation: hexFlash 0.3s;
+        }
+        
+        .hex-cell.danger {
+            color: #ff3333;
+            text-shadow: 0 0 10px rgba(255, 51, 51, 0.8);
+        }
+        
+        .hex-cell.dim {
+            color: var(--phosphor-dim);
+            opacity: 0.5;
+        }
+        
+        @keyframes hexFlash {
+            0% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+        
+        /* Live Log */
+        .log-container {
+            font-size: 11px;
+            padding: 8px;
+            height: 120px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        
+        .log-entry {
+            color: var(--phosphor);
+            white-space: nowrap;
+            overflow: hidden;
+            animation: logSlideIn 0.3s ease-out;
+            display: flex;
+            gap: 8px;
+        }
+        
+        @keyframes logSlideIn {
+            0% { 
+                opacity: 0; 
+                transform: translateX(-20px);
+            }
+            100% { 
+                opacity: 1; 
+                transform: translateX(0);
+            }
+        }
+        
+        .log-time {
+            color: var(--phosphor-dim);
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        .log-msg {
+            flex: 1;
+        }
+        
+        .log-entry.warning .log-msg {
+            color: #ffaa00;
+        }
+        
+        .log-entry.error .log-msg {
+            color: #ff3333;
+            text-shadow: 0 0 8px rgba(255, 51, 51, 0.5);
+        }
+        
+        .log-entry.success .log-msg {
+            color: var(--phosphor-bright);
+        }
+        
+        .log-entry.system .log-msg {
+            color: #00aaff;
+        }
+        
+        /* Decryption text animation */
+        .decrypt-text {
+            animation: decrypt 0.1s infinite;
+        }
+        
+        @keyframes decrypt {
+            0% { content: 'BYTE 2FF PURGE & 32FF DECAYED.'; }
+            25% { content: 'B¥T€ 2FF PURG€ & 32FF D€C@¥€D.'; }
+            50% { content: 'BYTE 2FF PURGE & 32FF DECAYED.'; }
+            75% { content: 'BYT3 2FF PURG3 & 32FF D3CAY3D.'; }
+        }
+        
+        /* Random data stream */
+        .data-stream {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            font-size: 10px;
+            color: var(--phosphor-dim);
+            animation: dataStream 0.2s infinite;
+        }
+        
+        @keyframes dataStream {
+            0% { opacity: 0.3; }
+            50% { opacity: 0.7; }
+            100% { opacity: 0.3; }
+        }
+        
+        /* Corner decorations */
+        .corner-decor {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: var(--phosphor);
+            border-style: solid;
+        }
+        
+        .corner-decor.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+        .corner-decor.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+        .corner-decor.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+        .corner-decor.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+        
+        /* Active intrusion indicator */
+        .intrusion-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 10px;
+            height: 10px;
+            background: #ff0000;
+            border-radius: 50%;
+            animation: intrusionBlink 0.5s infinite;
+        }
+        
+        @keyframes intrusionBlink {
+            0%, 50% { opacity: 1; box-shadow: 0 0 10px #ff0000; }
+            51%, 100% { opacity: 0.3; box-shadow: 0 0 5px #ff0000; }
+        }
+        
+        /* Screen noise */
+        .noise {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 99;
+            opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            animation: noise 0.2s infinite;
+        }
+        
+        @keyframes noise {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-1%, 1%); }
+            50% { transform: translate(1%, -1%); }
+            75% { transform: translate(-1%, -1%); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Matrix Rain Background -->
+    <div class="matrix-rain" id="matrixRain"></div>
+    
+    <!-- Glitch Overlay -->
+    <div class="glitch-overlay"></div>
+    
+    <!-- ICE Warning -->
+    <div class="ice-warning">⚠ ICE DETECTED ⚠</div>
+    
+    <!-- Main Terminal -->
+    <div class="crt-container">
+        <div class="terminal">
+            <div class="noise"></div>
+            <div class="intrusion-indicator"></div>
+            
+            <!-- Header -->
+            <div class="header">
+                <div class="connection-info">
+                    <div>CONNECTED: ICE-RAZOR/ROM@FLATLINE</div>
+                    <div class="channel">SYS CHANNEL: 0800 COFFIN-SPRAWL>ICE_SUBVERT> _</div>
+                </div>
+                <div class="header-right">
+                    <div class="status-icons">
+                        <span>☑</span>
+                        <span>⌘</span>
+                        <span>▣</span>
+                    </div>
+                    <span class="dashed-line">- - - -</span>
+                    <div class="new-user">NEW USER+</div>
+                </div>
+            </div>
+            
+            <!-- Progress Bar Decoration -->
+            <div class="progress-decoration"></div>
+            
+            <!-- Main Content -->
+            <div class="main-content">
+                <div class="corner-decor tl"></div>
+                <div class="corner-decor tr"></div>
+                <div class="corner-decor bl"></div>
+                <div class="corner-decor br"></div>
+                
+                <div class="system-title">>> SYSTEM INTERFACE CONTROLLER - MATRIX CONSOLE 17.542.8008.1ENG > -</div>
+                
+                <div class="console-output">
+                    <div class="command-line">[FLATLINE-ICE-RAZ-SUBVERT> - _DUMP ICE.LOG CYBERSPACE]</div>
+                    
+                    <div class="dixie-rom">
+                        <span class="label">DIXIE-ROM:</span>
+                        <span class="warning">!: BYTE 2FF PURGE & 32FF DECAYED.</span>
+                    </div>
+                    
+                    <div class="data-stream" id="dataStream">0xDEADBEEF</div>
+                </div>
+                
+                <!-- Live Hex Matrix & Log Section -->
+                <div class="matrix-log-container">
+                    <div class="hex-matrix-panel">
+                        <div class="panel-header">
+                            <span class="blink-dot"></span>
+                            MEM_DUMP://0x7FFF
+                        </div>
+                        <div class="hex-matrix" id="hexMatrix"></div>
+                    </div>
+                    
+                    <div class="live-log-panel">
+                        <div class="panel-header">
+                            <span class="blink-dot red"></span>
+                            INTRUSION.LOG
+                        </div>
+                        <div class="log-container" id="logContainer"></div>
+                    </div>
+                </div>
+                
+                <div class="hack-progress"></div>
+            </div>
+            
+            <!-- Bottom Section -->
+            <div class="bottom-section">
+                <div class="data-panel">
+                    <div class="data-line">DATA PATH: &nbsp;&nbsp;/VRP/FLA///167A11/</div>
+                    <div class="data-line dim">--------------</div>
+                    <div class="data-line">OPERATOR CHANNEL: 0278</div>
+                    
+                    <div class="info-box">
+                        <div class="info-line">TIMESTAMP: 0003422.0344</div>
+                        <div class="info-line">ROM INFO: WW2------</div>
+                        <div class="info-line typing">
+                            <span class="arrow-indicator">►</span> MCCY_FLATLINE.......
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="action-btn execute">EXECUTE</button>
+                    <button class="action-btn">INTERRUPT</button>
+                    <button class="action-btn danger">KILL TRACE</button>
+                    <button class="action-btn">ZIP</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Matrix Rain Generator
+        function createMatrixRain() {
+            const container = document.getElementById('matrixRain');
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()アイウエオカキクケコサシスセソ';
+            
+            for (let i = 0; i < 30; i++) {
+                const column = document.createElement('div');
+                column.className = 'rain-column';
+                column.style.left = Math.random() * 100 + '%';
+                column.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                column.style.animationDelay = Math.random() * -20 + 's';
+                
+                let text = '';
+                for (let j = 0; j < 50; j++) {
+                    text += chars[Math.floor(Math.random() * chars.length)] + ' ';
+                }
+                column.textContent = text;
+                container.appendChild(column);
+            }
+        }
+        
+        // Random data stream
+        function updateDataStream() {
+            const stream = document.getElementById('dataStream');
+            const hex = '0x' + Math.random().toString(16).substr(2, 8).toUpperCase();
+            stream.textContent = hex;
+        }
+        
+        // Button effects
+        document.querySelectorAll('.action-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                this.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    this.style.transform = 'scale(1)';
+                }, 100);
+                
+                // Add glitch effect on click
+                document.body.style.filter = 'hue-rotate(180deg)';
+                setTimeout(() => {
+                    document.body.style.filter = 'none';
+                }, 50);
+            });
+        });
+        
+        // Initialize
+        createMatrixRain();
+        setInterval(updateDataStream, 100);
+        
+        // === HEX MATRIX ===
+        const hexMatrix = document.getElementById('hexMatrix');
+        const matrixSize = 64; // 8x8 grid
+        let hexCells = [];
+        
+        function initHexMatrix() {
+            for (let i = 0; i < matrixSize; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'hex-cell';
+                cell.textContent = randomHex();
+                hexMatrix.appendChild(cell);
+                hexCells.push(cell);
+            }
+        }
+        
+        function randomHex() {
+            return Math.random().toString(16).substr(2, 2).toUpperCase();
+        }
+        
+        function updateHexMatrix() {
+            // Update random cells
+            const updateCount = Math.floor(Math.random() * 8) + 3;
+            
+            for (let i = 0; i < updateCount; i++) {
+                const idx = Math.floor(Math.random() * matrixSize);
+                const cell = hexCells[idx];
+                const newVal = randomHex();
+                
+                // Remove old classes
+                cell.classList.remove('highlight', 'danger', 'dim');
+                
+                // Random styling
+                const rand = Math.random();
+                if (rand > 0.95) {
+                    cell.classList.add('danger');
+                } else if (rand > 0.8) {
+                    cell.classList.add('highlight');
+                } else if (rand < 0.1) {
+                    cell.classList.add('dim');
+                }
+                
+                cell.textContent = newVal;
+            }
+        }
+        
+        initHexMatrix();
+        setInterval(updateHexMatrix, 150);
+        
+        // === LIVE LOG ===
+        const logContainer = document.getElementById('logContainer');
+        const maxLogEntries = 8;
+        
+        const logMessages = [
+            { type: 'system', msg: 'ICE_SUBVERT initializing...' },
+            { type: 'normal', msg: 'Scanning port 0x7A2F...' },
+            { type: 'success', msg: 'Node connection established' },
+            { type: 'normal', msg: 'Injecting payload FLATLINE.ROM' },
+            { type: 'warning', msg: 'ICE countermeasure detected' },
+            { type: 'normal', msg: 'Bypassing security layer 3' },
+            { type: 'error', msg: 'TRACE ALERT - Zaibatsu grid' },
+            { type: 'normal', msg: 'Deploying DIXIE construct' },
+            { type: 'success', msg: 'Memory block 2FF accessed' },
+            { type: 'warning', msg: 'Black ICE proximity warning' },
+            { type: 'normal', msg: 'Extracting data fragment...' },
+            { type: 'system', msg: 'ROM personality loaded' },
+            { type: 'normal', msg: 'Decrypting COFFIN-SPRAWL keys' },
+            { type: 'error', msg: 'Neural feedback spike!' },
+            { type: 'success', msg: 'Firewall breach successful' },
+            { type: 'normal', msg: 'Mapping cyberspace topology' },
+            { type: 'warning', msg: 'Turing heat increasing' },
+            { type: 'normal', msg: 'Routing through Freeside node' },
+            { type: 'system', msg: 'Matrix coordinates locked' },
+            { type: 'success', msg: 'Data exfiltration: 47%' },
+            { type: 'error', msg: 'ALERT: Sense/Net triggered' },
+            { type: 'normal', msg: 'Engaging stealth protocols' },
+            { type: 'warning', msg: 'Construct degradation: 12%' },
+            { type: 'normal', msg: 'Spoofing Tessier-Ashpool sig' },
+        ];
+        
+        function getLogTime() {
+            const now = new Date();
+            const ms = now.getMilliseconds().toString().padStart(3, '0');
+            const s = now.getSeconds().toString().padStart(2, '0');
+            const m = now.getMinutes().toString().padStart(2, '0');
+            return `${m}:${s}.${ms}`;
+        }
+        
+        function addLogEntry() {
+            const msgData = logMessages[Math.floor(Math.random() * logMessages.length)];
+            
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${msgData.type}`;
+            entry.innerHTML = `
+                <span class="log-time">[${getLogTime()}]</span>
+                <span class="log-msg">${msgData.msg}</span>
+            `;
+            
+            logContainer.appendChild(entry);
+            
+            // Remove old entries
+            while (logContainer.children.length > maxLogEntries) {
+                logContainer.removeChild(logContainer.firstChild);
+            }
+        }
+        
+        // Initial log entries
+        for (let i = 0; i < 5; i++) {
+            setTimeout(() => addLogEntry(), i * 200);
+        }
+        
+        // Add new log entries periodically
+        setInterval(addLogEntry, 800 + Math.random() * 1200);
+        
+        // Random screen interference
+        setInterval(() => {
+            if (Math.random() > 0.95) {
+                const terminal = document.querySelector('.terminal');
+                terminal.style.transform = `translateX(${(Math.random() - 0.5) * 4}px)`;
+                setTimeout(() => {
+                    terminal.style.transform = 'translateX(0)';
+                }, 50);
+            }
+        }, 100);
+    </script>
+</body>
+</html>
