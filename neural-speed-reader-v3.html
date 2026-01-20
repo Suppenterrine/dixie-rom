@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEURAL-SPEED-READER v3.7 - RSVP Protocol</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap');
+        
+        :root {
+            --phosphor: #33ff33;
+            --phosphor-dim: #1a8c1a;
+            --phosphor-bright: #66ff66;
+            --phosphor-glow: rgba(51, 255, 51, 0.6);
+            --phosphor-red: #ff3333;
+            --phosphor-red-glow: rgba(255, 51, 51, 0.6);
+            --bg-dark: #0a0a0a;
+            --scanline: rgba(0, 0, 0, 0.3);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: var(--bg-dark);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'VT323', monospace;
+            overflow: hidden;
+        }
+        
+        /* CRT Screen Container */
+        .crt-container {
+            position: relative;
+            padding: 40px;
+            background: radial-gradient(ellipse at center, #1a1a1a 0%, #000 100%);
+            border-radius: 30px;
+            box-shadow: 
+                inset 0 0 100px rgba(0,0,0,0.9),
+                0 0 50px rgba(51, 255, 51, 0.1);
+        }
+        
+        /* Scanlines */
+        .crt-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                var(--scanline) 2px,
+                var(--scanline) 4px
+            );
+            pointer-events: none;
+            z-index: 100;
+            animation: scanlines 0.1s infinite linear;
+            border-radius: 30px;
+        }
+        
+        /* Screen flicker */
+        .crt-container::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: transparent;
+            pointer-events: none;
+            z-index: 101;
+            animation: flicker 0.05s infinite;
+            border-radius: 30px;
+        }
+        
+        @keyframes scanlines {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(4px); }
+        }
+        
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.98; }
+            75% { opacity: 0.96; }
+        }
+        
+        /* Main Terminal */
+        .terminal {
+            width: 900px;
+            background: var(--bg-dark);
+            border: 2px solid var(--phosphor);
+            position: relative;
+            box-shadow: 
+                0 0 10px var(--phosphor-glow),
+                inset 0 0 30px rgba(51, 255, 51, 0.05);
+            animation: borderPulse 4s infinite;
+        }
+        
+        @keyframes borderPulse {
+            0%, 100% { box-shadow: 0 0 10px var(--phosphor-glow), inset 0 0 30px rgba(51, 255, 51, 0.05); }
+            50% { box-shadow: 0 0 20px var(--phosphor-glow), inset 0 0 40px rgba(51, 255, 51, 0.1); }
+        }
+        
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--phosphor-dim);
+        }
+        
+        .system-info {
+            color: var(--phosphor);
+            font-size: 18px;
+            text-shadow: 0 0 10px var(--phosphor-glow);
+        }
+        
+        .status-indicator {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .blink-dot {
+            width: 10px;
+            height: 10px;
+            background: var(--phosphor);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--phosphor-glow);
+            animation: blink 1s infinite;
+        }
+        
+        .blink-dot.red {
+            background: var(--phosphor-red);
+            box-shadow: 0 0 10px var(--phosphor-red-glow);
+        }
+        
+        @keyframes blink {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.3; }
+        }
+        
+        .status-text {
+            color: var(--phosphor);
+            font-size: 16px;
+        }
+        
+        /* RSVP Reader Area */
+        .reader-section {
+            margin: 20px;
+            border: 1px solid var(--phosphor);
+            padding: 0;
+            position: relative;
+            background: rgba(51, 255, 51, 0.02);
+        }
+        
+        .reader-header {
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--phosphor-dim);
+            color: var(--phosphor);
+            font-size: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .reader-title {
+            text-shadow: 0 0 10px var(--phosphor-glow);
+        }
+        
+        .wpm-display {
+            color: var(--phosphor-red);
+            text-shadow: 0 0 10px var(--phosphor-red-glow);
+            font-size: 18px;
+        }
+        
+        /* Display Area with Focus Lines */
+        .display-area {
+            background: #000000;
+            height: 250px;
+            position: relative;
+            overflow: hidden;
+            border-bottom: 1px solid var(--phosphor-dim);
+        }
+        
+        .focus-line-top {
+            position: absolute;
+            top: 0;
+            height: calc(50% - 60px);
+            left: 50%;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.9);
+            z-index: 1;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+        
+        .focus-line-bottom {
+            position: absolute;
+            bottom: 0;
+            height: calc(50% - 60px);
+            left: 50%;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.9);
+            z-index: 1;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+        
+        .word-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 64px;
+            font-weight: bold;
+            white-space: nowrap;
+            z-index: 2;
+            color: var(--phosphor);
+            text-shadow: 0 0 20px var(--phosphor-glow);
+            animation: textGlow 2s infinite;
+        }
+        
+        @keyframes textGlow {
+            0%, 100% { text-shadow: 0 0 20px var(--phosphor-glow); }
+            50% { text-shadow: 0 0 30px var(--phosphor-glow), 0 0 40px var(--phosphor-glow); }
+        }
+        
+        .word-display .char {
+            display: inline-block;
+        }
+        
+        .word-display .pivot {
+            color: var(--phosphor-red);
+            text-shadow: 0 0 20px var(--phosphor-red-glow);
+        }
+        
+        /* Progress Info */
+        .progress-info {
+            padding: 10px 15px;
+            color: var(--phosphor);
+            font-size: 16px;
+            text-align: center;
+            border-bottom: 1px solid var(--phosphor-dim);
+        }
+        
+        /* Controls Section */
+        .controls-section {
+            margin: 20px;
+            border: 1px solid var(--phosphor);
+            background: rgba(51, 255, 51, 0.02);
+        }
+        
+        .control-header {
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--phosphor-dim);
+            color: var(--phosphor);
+            font-size: 16px;
+            text-shadow: 0 0 10px var(--phosphor-glow);
+        }
+        
+        .control-content {
+            padding: 20px;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-label {
+            color: var(--phosphor);
+            font-size: 16px;
+            margin-bottom: 8px;
+            display: block;
+            text-shadow: 0 0 5px var(--phosphor-glow);
+        }
+        
+        textarea {
+            width: 100%;
+            padding: 12px;
+            background: #000;
+            border: 1px solid var(--phosphor-dim);
+            color: var(--phosphor);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 16px;
+            resize: vertical;
+            min-height: 100px;
+            box-shadow: inset 0 0 10px rgba(51, 255, 51, 0.1);
+        }
+        
+        textarea:focus {
+            outline: none;
+            border-color: var(--phosphor);
+            box-shadow: 
+                inset 0 0 10px rgba(51, 255, 51, 0.2),
+                0 0 10px var(--phosphor-glow);
+        }
+        
+        /* Speed Slider */
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .slider-container {
+            flex: 1;
+            position: relative;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            background: #000;
+            border: 1px solid var(--phosphor-dim);
+            outline: none;
+            appearance: none;
+            position: relative;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--phosphor-red);
+            border: 2px solid var(--phosphor);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--phosphor-red-glow);
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--phosphor-red);
+            border: 2px solid var(--phosphor);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--phosphor-red-glow);
+        }
+        
+        .speed-value {
+            min-width: 100px;
+            text-align: right;
+            font-size: 18px;
+            color: var(--phosphor);
+            text-shadow: 0 0 10px var(--phosphor-glow);
+        }
+        
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .action-btn {
+            flex: 1;
+            padding: 12px 20px;
+            background: var(--bg-dark);
+            color: var(--phosphor);
+            border: 2px solid var(--phosphor);
+            font-family: 'VT323', monospace;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-shadow: 0 0 10px var(--phosphor-glow);
+            box-shadow: 0 0 10px rgba(51, 255, 51, 0.3);
+        }
+        
+        .action-btn:hover {
+            background: rgba(51, 255, 51, 0.1);
+            box-shadow: 0 0 20px var(--phosphor-glow);
+        }
+        
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .action-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .action-btn.execute {
+            border-color: var(--phosphor-red);
+            color: var(--phosphor-red);
+            text-shadow: 0 0 10px var(--phosphor-red-glow);
+            box-shadow: 0 0 10px rgba(255, 51, 51, 0.3);
+        }
+        
+        .action-btn.execute:hover {
+            background: rgba(255, 51, 51, 0.1);
+            box-shadow: 0 0 20px var(--phosphor-red-glow);
+        }
+        
+        /* Decorative Elements */
+        .dashed-line {
+            height: 1px;
+            margin: 15px 20px;
+            background: repeating-linear-gradient(
+                90deg,
+                var(--phosphor-dim) 0px,
+                var(--phosphor-dim) 5px,
+                transparent 5px,
+                transparent 10px
+            );
+        }
+        
+        .progress-decoration {
+            height: 6px;
+            margin: 0 20px 15px 20px;
+            background: var(--bg-dark);
+            border: 1px solid var(--phosphor-dim);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .progress-decoration::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 30%;
+            background: linear-gradient(90deg, var(--phosphor-dim), var(--phosphor), var(--phosphor-dim));
+            animation: progressScan 3s infinite;
+        }
+        
+        @keyframes progressScan {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(400%); }
+        }
+        
+        /* Bottom Info */
+        .bottom-info {
+            padding: 15px 20px;
+            border-top: 1px solid var(--phosphor-dim);
+            display: flex;
+            justify-content: space-between;
+            color: var(--phosphor-dim);
+            font-size: 14px;
+        }
+        
+        .info-left {
+            display: flex;
+            gap: 20px;
+        }
+        
+        /* Glitch effect */
+        @keyframes textGlitch {
+            0%, 95%, 100% { 
+                transform: translateX(0);
+            }
+            96% { 
+                transform: translateX(-2px);
+            }
+            97% { 
+                transform: translateX(2px);
+            }
+            98% {
+                transform: translateX(0);
+            }
+        }
+        
+        .glitch {
+            animation: textGlitch 5s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="crt-container">
+        <div class="terminal">
+            <!-- Header -->
+            <div class="header">
+                <div class="system-info">
+                    NEURAL-SPEED-READER v3.7 :: RSVP PROTOCOL
+                </div>
+                <div class="status-indicator">
+                    <div class="blink-dot"></div>
+                    <span class="status-text">SYSTEM ONLINE</span>
+                </div>
+            </div>
+            
+            <div class="dashed-line"></div>
+            
+            <!-- RSVP Reader Section -->
+            <div class="reader-section">
+                <div class="reader-header">
+                    <span class="reader-title glitch">▸ VISUAL CORTEX STREAM</span>
+                    <span class="wpm-display" id="wpmDisplay">300 WPM</span>
+                </div>
+                
+                <div class="display-area">
+                    <div class="focus-line-top"></div>
+                    <div class="focus-line-bottom"></div>
+                    <div class="word-display" id="wordDisplay"></div>
+                </div>
+                
+                <div class="progress-info" id="progressInfo">
+                    NEURAL BUFFER :: READY FOR INJECTION
+                </div>
+            </div>
+            
+            <div class="progress-decoration"></div>
+            
+            <!-- Controls Section -->
+            <div class="controls-section">
+                <div class="control-header">
+                    ▸ CONFIGURATION MATRIX
+                </div>
+                <div class="control-content">
+                    <div class="input-group">
+                        <label class="input-label" for="textInput">DATA STREAM INPUT:</label>
+                        <textarea id="textInput" placeholder="INJECT TEXT STREAM...">Das menschliche Gehirn kann Wörter viel schneller verarbeiten wenn das Auge sich nicht bewegen muss. Diese Technik nennt sich Rapid Serial Visual Presentation und ermöglicht es Informationen direkt in den visuellen Kortex zu injizieren. Neuronale Verarbeitungsgeschwindigkeit maximiert.</textarea>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label class="input-label" for="speedSlider">NEURAL PROCESSING RATE:</label>
+                        <div class="speed-control">
+                            <div class="slider-container">
+                                <input type="range" id="speedSlider" min="100" max="1000" value="300" step="50">
+                            </div>
+                            <span class="speed-value" id="speedValue">300 WPM</span>
+                        </div>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button class="action-btn execute" id="startBtn">EXECUTE</button>
+                        <button class="action-btn" id="pauseBtn" disabled>PAUSE</button>
+                        <button class="action-btn" id="resetBtn">RESET</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="dashed-line"></div>
+            
+            <!-- Bottom Info -->
+            <div class="bottom-info">
+                <div class="info-left">
+                    <span>PROTOCOL: RSVP/ORP-LOCK</span>
+                    <span>NEURAL-SYNC: ACTIVE</span>
+                </div>
+                <div class="info-right">
+                    <span id="timestamp">00:00:00.000</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        class NeuralSpeedReader {
+            constructor() {
+                this.words = [];
+                this.currentIndex = 0;
+                this.isPlaying = false;
+                this.intervalId = null;
+                this.wpm = 300;
+                
+                this.wordDisplay = document.getElementById('wordDisplay');
+                this.textInput = document.getElementById('textInput');
+                this.speedSlider = document.getElementById('speedSlider');
+                this.speedValue = document.getElementById('speedValue');
+                this.wpmDisplay = document.getElementById('wpmDisplay');
+                this.startBtn = document.getElementById('startBtn');
+                this.pauseBtn = document.getElementById('pauseBtn');
+                this.resetBtn = document.getElementById('resetBtn');
+                this.progressInfo = document.getElementById('progressInfo');
+                
+                this.init();
+                this.startTimestamp();
+            }
+            
+            init() {
+                this.speedSlider.addEventListener('input', (e) => {
+                    this.wpm = parseInt(e.target.value);
+                    this.speedValue.textContent = `${this.wpm} WPM`;
+                    this.wpmDisplay.textContent = `${this.wpm} WPM`;
+                    if (this.isPlaying) {
+                        this.stop();
+                        this.play();
+                    }
+                });
+                
+                this.startBtn.addEventListener('click', () => this.start());
+                this.pauseBtn.addEventListener('click', () => this.pause());
+                this.resetBtn.addEventListener('click', () => this.reset());
+                
+                this.textInput.addEventListener('input', () => this.reset());
+                
+                // Button glitch effect
+                document.querySelectorAll('.action-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        this.style.transform = 'scale(0.95)';
+                        setTimeout(() => {
+                            this.style.transform = 'scale(1)';
+                        }, 100);
+                    });
+                });
+            }
+            
+            // ORP calculation
+            getORPIndex(word) {
+                const len = word.length;
+                if (len <= 1) return 0;
+                if (len <= 5) return 1;
+                if (len <= 9) return 2;
+                if (len <= 13) return 3;
+                return 4;
+            }
+            
+            displayWord(word) {
+                const orpIndex = this.getORPIndex(word);
+                let html = '';
+                
+                for (let i = 0; i < word.length; i++) {
+                    const char = word[i];
+                    if (i === orpIndex) {
+                        html += `<span class="char pivot">${char}</span>`;
+                    } else {
+                        html += `<span class="char">${char}</span>`;
+                    }
+                }
+                
+                this.wordDisplay.innerHTML = html;
+                
+                // Position word so pivot is exactly on center line
+                setTimeout(() => {
+                    const chars = this.wordDisplay.querySelectorAll('.char');
+                    if (chars[orpIndex]) {
+                        let offsetX = 0;
+                        
+                        for (let i = 0; i < orpIndex; i++) {
+                            offsetX += chars[i].offsetWidth;
+                        }
+                        
+                        offsetX += chars[orpIndex].offsetWidth / 2;
+                        
+                        this.wordDisplay.style.transform = `translate(-${offsetX}px, -50%)`;
+                    }
+                }, 0);
+            }
+            
+            updateProgress() {
+                const total = this.words.length;
+                const current = this.currentIndex + 1;
+                const percent = Math.floor((current / total) * 100);
+                this.progressInfo.textContent = `NEURAL STREAM :: WORD ${current}/${total} [${percent}%]`;
+            }
+            
+            start() {
+                const text = this.textInput.value.trim();
+                if (!text) return;
+                
+                if (this.currentIndex === 0) {
+                    this.words = text.split(/\s+/).filter(w => w.length > 0);
+                }
+                
+                if (this.words.length === 0) return;
+                
+                this.play();
+                this.startBtn.disabled = true;
+                this.pauseBtn.disabled = false;
+            }
+            
+            play() {
+                this.isPlaying = true;
+                const msPerWord = 60000 / this.wpm;
+                
+                this.intervalId = setInterval(() => {
+                    if (this.currentIndex < this.words.length) {
+                        this.displayWord(this.words[this.currentIndex]);
+                        this.updateProgress();
+                        this.currentIndex++;
+                    } else {
+                        this.stop();
+                        this.complete();
+                    }
+                }, msPerWord);
+            }
+            
+            pause() {
+                this.stop();
+                this.startBtn.disabled = false;
+                this.pauseBtn.disabled = true;
+            }
+            
+            stop() {
+                this.isPlaying = false;
+                if (this.intervalId) {
+                    clearInterval(this.intervalId);
+                    this.intervalId = null;
+                }
+            }
+            
+            reset() {
+                this.stop();
+                this.currentIndex = 0;
+                this.words = [];
+                this.wordDisplay.innerHTML = '';
+                this.progressInfo.textContent = 'NEURAL BUFFER :: READY FOR INJECTION';
+                this.startBtn.disabled = false;
+                this.pauseBtn.disabled = true;
+            }
+            
+            complete() {
+                this.reset();
+                this.progressInfo.textContent = 'NEURAL STREAM :: INJECTION COMPLETE';
+                
+                // Add completion glitch
+                const terminal = document.querySelector('.terminal');
+                terminal.style.filter = 'hue-rotate(180deg)';
+                setTimeout(() => {
+                    terminal.style.filter = 'none';
+                }, 100);
+            }
+            
+            startTimestamp() {
+                setInterval(() => {
+                    const now = new Date();
+                    const h = now.getHours().toString().padStart(2, '0');
+                    const m = now.getMinutes().toString().padStart(2, '0');
+                    const s = now.getSeconds().toString().padStart(2, '0');
+                    const ms = now.getMilliseconds().toString().padStart(3, '0');
+                    document.getElementById('timestamp').textContent = `${h}:${m}:${s}.${ms}`;
+                }, 10);
+            }
+        }
+        
+        // Initialize
+        const reader = new NeuralSpeedReader();
+        
+        // Random screen interference
+        setInterval(() => {
+            if (Math.random() > 0.97) {
+                const terminal = document.querySelector('.terminal');
+                terminal.style.transform = `translateX(${(Math.random() - 0.5) * 3}px)`;
+                setTimeout(() => {
+                    terminal.style.transform = 'translateX(0)';
+                }, 50);
+            }
+        }, 100);
+    </script>
+</body>
+</html>
