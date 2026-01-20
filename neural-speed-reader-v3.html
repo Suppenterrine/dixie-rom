@@ -302,6 +302,87 @@
                 0 0 10px var(--phosphor-glow);
         }
         
+        /* Hex Matrix for Sanitizing */
+        .hex-matrix-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            border: 1px solid var(--phosphor-dim);
+            padding: 12px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 16px;
+            color: var(--phosphor-dim);
+            overflow: hidden;
+            display: none;
+            z-index: 10;
+        }
+        
+        .hex-matrix-overlay.active {
+            display: block;
+        }
+        
+        .hex-row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 4px;
+            justify-content: flex-start;
+        }
+        
+        .hex-cell {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 16px;
+            transition: all 0.3s;
+            min-width: 28px;
+            text-align: center;
+        }
+        
+        .hex-cell.highlight {
+            color: var(--phosphor);
+            text-shadow: 0 0 10px var(--phosphor-glow);
+        }
+        
+        .hex-cell.clearing {
+            color: var(--phosphor-red);
+            text-shadow: 0 0 10px var(--phosphor-red-glow);
+        }
+        
+        .input-wrapper {
+            position: relative;
+        }
+        
+        /* SANITIZED overlay text */
+        .sanitized-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'VT323', monospace;
+            font-size: 72px;
+            color: #ff33ff;
+            text-shadow: 
+                0 0 20px rgba(255, 51, 255, 0.8),
+                0 0 40px rgba(255, 51, 255, 0.6),
+                0 0 60px rgba(255, 51, 255, 0.4);
+            z-index: 20;
+            display: none;
+            pointer-events: none;
+        }
+        
+        .sanitized-overlay.active {
+            display: block;
+            animation: sanitizedBlink 1.5s;
+        }
+        
+        @keyframes sanitizedBlink {
+            0%, 100% { opacity: 0; }
+            10%, 30%, 50% { opacity: 1; }
+            20%, 40%, 60% { opacity: 0; }
+            70% { opacity: 1; }
+        }
+        
         /* Speed Slider */
         .speed-control {
             display: flex;
@@ -398,6 +479,16 @@
         .action-btn.execute:hover {
             background: rgba(255, 51, 51, 0.1);
             box-shadow: 0 0 20px var(--phosphor-red-glow);
+        }
+        
+        .action-btn.sanitize {
+            border-color: var(--phosphor);
+            color: var(--phosphor);
+        }
+        
+        .action-btn.sanitize:hover {
+            border-color: var(--phosphor);
+            color: var(--phosphor);
         }
         
         /* Decorative Elements */
@@ -518,7 +609,11 @@
                 <div class="control-content">
                     <div class="input-group">
                         <label class="input-label" for="textInput">DATA STREAM INPUT:</label>
-                        <textarea id="textInput" placeholder="INJECT TEXT STREAM...">Das menschliche Gehirn kann Wörter viel schneller verarbeiten wenn das Auge sich nicht bewegen muss. Diese Technik nennt sich Rapid Serial Visual Presentation und ermöglicht es Informationen direkt in den visuellen Kortex zu injizieren. Neuronale Verarbeitungsgeschwindigkeit maximiert.</textarea>
+                        <div class="input-wrapper">
+                            <textarea id="textInput" placeholder="INJECT TEXT STREAM...">Das menschliche Gehirn kann Wörter viel schneller verarbeiten wenn das Auge sich nicht bewegen muss. Diese Technik nennt sich Rapid Serial Visual Presentation und ermöglicht es Informationen direkt in den visuellen Kortex zu injizieren. Neuronale Verarbeitungsgeschwindigkeit maximiert.</textarea>
+                            <div class="hex-matrix-overlay" id="hexMatrixOverlay"></div>
+                            <div class="sanitized-overlay" id="sanitizedOverlay">SANITIZED</div>
+                        </div>
                     </div>
                     
                     <div class="input-group">
@@ -533,6 +628,7 @@
                     
                     <div class="action-buttons">
                         <button class="action-btn execute" id="startBtn">EXECUTE</button>
+                        <button class="action-btn sanitize" id="sanitizeBtn">SANITIZE</button>
                         <button class="action-btn" id="pauseBtn" disabled>PAUSE</button>
                         <button class="action-btn" id="resetBtn">RESET</button>
                     </div>
@@ -591,6 +687,10 @@
                 this.startBtn.addEventListener('click', () => this.start());
                 this.pauseBtn.addEventListener('click', () => this.pause());
                 this.resetBtn.addEventListener('click', () => this.reset());
+                
+                // Sanitize button
+                const sanitizeBtn = document.getElementById('sanitizeBtn');
+                sanitizeBtn.addEventListener('click', () => this.sanitizeText());
                 
                 this.textInput.addEventListener('input', () => this.reset());
                 
@@ -730,6 +830,157 @@
                     const ms = now.getMilliseconds().toString().padStart(3, '0');
                     document.getElementById('timestamp').textContent = `${h}:${m}:${s}.${ms}`;
                 }, 10);
+            }
+            
+            // Sanitize text with animated hex matrix
+            async sanitizeText() {
+                const text = this.textInput.value;
+                if (!text) return;
+                
+                const overlay = document.getElementById('hexMatrixOverlay');
+                const sanitizeBtn = document.getElementById('sanitizeBtn');
+                
+                // Disable button during animation
+                sanitizeBtn.disabled = true;
+                
+                // Show overlay
+                overlay.classList.add('active');
+                
+                // Calculate grid to fill the textarea width
+                // Approximate: 28px per cell (min-width) + 6px gap = 34px per cell
+                const textareaWidth = this.textInput.offsetWidth - 24; // minus padding
+                const cellWidth = 34;
+                const cols = Math.floor(textareaWidth / cellWidth);
+                const rows = Math.ceil(text.length / (cols * 2)); // Enough rows to represent data
+                
+                // Create hex cells
+                let hexCells = [];
+                overlay.innerHTML = '';
+                
+                for (let r = 0; r < rows; r++) {
+                    const rowDiv = document.createElement('div');
+                    rowDiv.className = 'hex-row';
+                    
+                    for (let c = 0; c < cols; c++) {
+                        const cell = document.createElement('span');
+                        cell.className = 'hex-cell';
+                        cell.textContent = this.randomHex();
+                        rowDiv.appendChild(cell);
+                        hexCells.push(cell);
+                    }
+                    
+                    overlay.appendChild(rowDiv);
+                }
+                
+                // Phase 1: AGGRESSIVE rapid random hex animation (2.5 seconds)
+                const phase1Duration = 2500;
+                const phase1Start = Date.now();
+                
+                const phase1Interval = setInterval(() => {
+                    const elapsed = Date.now() - phase1Start;
+                    
+                    if (elapsed >= phase1Duration) {
+                        clearInterval(phase1Interval);
+                        this.startPhase2(hexCells, text, overlay, sanitizeBtn);
+                        return;
+                    }
+                    
+                    // AGGRESSIVE: Update MORE cells for more visual impact
+                    const updateCount = Math.floor(Math.random() * 30) + 20; // 20-50 cells per frame
+                    
+                    for (let i = 0; i < updateCount; i++) {
+                        const idx = Math.floor(Math.random() * hexCells.length);
+                        const cell = hexCells[idx];
+                        cell.textContent = this.randomHex();
+                        
+                        // Remove old classes
+                        cell.classList.remove('highlight', 'clearing');
+                        
+                        // More frequent highlights for PUNCH
+                        const rand = Math.random();
+                        if (rand > 0.5) { // 50% chance of highlight
+                            cell.classList.add('highlight');
+                        }
+                    }
+                    
+                    // Add some random "waves" of highlights
+                    if (Math.random() > 0.8) {
+                        const waveStart = Math.floor(Math.random() * hexCells.length);
+                        const waveSize = Math.floor(Math.random() * 10) + 5;
+                        for (let i = 0; i < waveSize; i++) {
+                            const idx = (waveStart + i) % hexCells.length;
+                            hexCells[idx].classList.add('highlight');
+                        }
+                    }
+                }, 40); // Faster updates for more aggressive feel
+            }
+            
+            startPhase2(hexCells, originalText, overlay, sanitizeBtn) {
+                // Phase 2: All cells turn red and converge to 00 (1 second)
+                hexCells.forEach(cell => {
+                    cell.classList.remove('highlight');
+                    cell.classList.add('clearing');
+                });
+                
+                setTimeout(() => {
+                    // Animate all to 00
+                    let completed = 0;
+                    
+                    hexCells.forEach((cell, idx) => {
+                        setTimeout(() => {
+                            cell.textContent = '00';
+                            completed++;
+                            
+                            // When all are 00, show SANITIZED text
+                            if (completed === hexCells.length) {
+                                setTimeout(() => {
+                                    this.showSanitizedOverlay(originalText, overlay, sanitizeBtn);
+                                }, 300);
+                            }
+                        }, idx * (800 / hexCells.length));
+                    });
+                }, 200);
+            }
+            
+            showSanitizedOverlay(originalText, overlay, sanitizeBtn) {
+                const sanitizedOverlay = document.getElementById('sanitizedOverlay');
+                
+                // Show and blink SANITIZED text 3 times
+                sanitizedOverlay.classList.add('active');
+                
+                // After blink animation completes (1.5s), finalize
+                setTimeout(() => {
+                    sanitizedOverlay.classList.remove('active');
+                    this.finalizeSanitize(originalText, overlay, sanitizeBtn);
+                }, 1500);
+            }
+            
+            finalizeSanitize(originalText, overlay, sanitizeBtn) {
+                // Clean the text - remove markdown and special chars
+                const cleanedText = originalText
+                    .replace(/[#*_`~\[\](){}]/g, '') // Remove markdown chars
+                    .replace(/[^\w\s\u00C0-\u024F\u1E00-\u1EFF.,!?;:-]/g, '') // Keep letters, numbers, basic punctuation, German/accented chars
+                    .replace(/\s+/g, ' ') // Normalize whitespace
+                    .trim();
+                
+                // Update textarea
+                this.textInput.value = cleanedText;
+                
+                // Hide overlay
+                overlay.classList.remove('active');
+                
+                // Re-enable button
+                sanitizeBtn.disabled = false;
+                
+                // Show completion effect
+                this.progressInfo.textContent = 'DATA SANITIZED :: STREAM CLEANED';
+                setTimeout(() => {
+                    this.progressInfo.textContent = 'NEURAL BUFFER :: READY FOR INJECTION';
+                }, 2000);
+            }
+            
+            randomHex() {
+                return Math.random().toString(16).substr(2, 2).toUpperCase();
             }
         }
         
