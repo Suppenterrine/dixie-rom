@@ -481,16 +481,6 @@
             box-shadow: 0 0 20px var(--phosphor-red-glow);
         }
         
-        .action-btn.sanitize {
-            border-color: var(--phosphor);
-            color: var(--phosphor);
-        }
-        
-        .action-btn.sanitize:hover {
-            border-color: var(--phosphor);
-            color: var(--phosphor);
-        }
-        
         /* Decorative Elements */
         .dashed-line {
             height: 1px;
@@ -628,7 +618,7 @@
                     
                     <div class="action-buttons">
                         <button class="action-btn execute" id="startBtn">EXECUTE</button>
-                        <button class="action-btn sanitize" id="sanitizeBtn">SANITIZE</button>
+                        <button class="action-btn" id="sanitizeBtn">SANITIZE</button>
                         <button class="action-btn" id="pauseBtn" disabled>PAUSE</button>
                         <button class="action-btn" id="resetBtn">RESET</button>
                     </div>
@@ -651,6 +641,112 @@
     </div>
     
     <script>
+        // ==========================================
+        // AUDIO CONFIGURATION - Zentrale Konstanten
+        // ==========================================
+        const AUDIO_PATHS = {
+            // Background ambience
+            VHS_STATIC: './sounds/machine-2.mp3',
+            
+            // Button sounds
+            BTN_EXECUTE: './sounds/button-5-1.mp3',
+            BTN_SANITIZE: './sounds/button-5-2.mp3',
+            BTN_PAUSE: './sounds/button-5-2.mp3',
+            BTN_RESET: './sounds/button-5-2.mp3',
+            
+            // Slider snap sound
+            SLIDER_SNAP: './sounds/slider-snap.mp3',
+            
+            // Sanitizing process sounds
+            HEX_ANIMATION_LOOP: './sounds/hex-animation-loop.mp3',
+            SANITIZED_BLINK: './sounds/sanitized-blink.mp3'
+        };
+        
+        // ==========================================
+        // AUDIO MANAGER
+        // ==========================================
+        class AudioManager {
+            constructor() {
+                this.sounds = {};
+                this.loops = {};
+                this.init();
+            }
+            
+            init() {
+                // Preload all sounds
+                Object.keys(AUDIO_PATHS).forEach(key => {
+                    const audio = new Audio(AUDIO_PATHS[key]);
+                    audio.preload = 'auto';
+                    
+                    // Set properties based on sound type
+                    if (key === 'VHS_STATIC' || key === 'HEX_ANIMATION_LOOP') {
+                        audio.loop = true;
+                        audio.volume = 0.3; // Lower volume for loops
+                        this.loops[key] = audio;
+                    } else {
+                        audio.volume = 0.5; // Normal volume for one-shots
+                        this.sounds[key] = audio;
+                    }
+                });
+                
+                // Start VHS static background immediately
+                this.playLoop('VHS_STATIC');
+            }
+            
+            play(soundKey) {
+                const sound = this.sounds[soundKey];
+                if (sound) {
+                    // Clone for overlapping plays
+                    const clone = sound.cloneNode();
+                    clone.volume = sound.volume;
+                    clone.play().catch(e => console.log('Audio play failed:', e));
+                }
+            }
+            
+            playLoop(loopKey) {
+                const loop = this.loops[loopKey];
+                if (loop) {
+                    loop.currentTime = 0;
+                    loop.play().catch(e => console.log('Loop play failed:', e));
+                }
+            }
+            
+            stopLoop(loopKey) {
+                const loop = this.loops[loopKey];
+                if (loop) {
+                    loop.pause();
+                    loop.currentTime = 0;
+                }
+            }
+            
+            fadeOutLoop(loopKey, duration = 1000) {
+                const loop = this.loops[loopKey];
+                if (!loop) return;
+                
+                const startVolume = loop.volume;
+                const fadeStep = startVolume / (duration / 50);
+                
+                const fadeInterval = setInterval(() => {
+                    if (loop.volume > fadeStep) {
+                        loop.volume -= fadeStep;
+                    } else {
+                        loop.volume = 0;
+                        loop.pause();
+                        loop.currentTime = 0;
+                        clearInterval(fadeInterval);
+                        // Reset volume for next play
+                        loop.volume = startVolume;
+                    }
+                }, 50);
+            }
+        }
+        
+        // Initialize Audio Manager
+        const audioManager = new AudioManager();
+        
+        // ==========================================
+        // MAIN APPLICATION
+        // ==========================================
         class NeuralSpeedReader {
             constructor() {
                 this.words = [];
@@ -674,27 +770,50 @@
             }
             
             init() {
+                let lastWpm = this.wpm;
+                
                 this.speedSlider.addEventListener('input', (e) => {
                     this.wpm = parseInt(e.target.value);
                     this.speedValue.textContent = `${this.wpm} WPM`;
                     this.wpmDisplay.textContent = `${this.wpm} WPM`;
+                    
+                    // Play snap sound when value changes (50 step increments)
+                    if (this.wpm !== lastWpm) {
+                        audioManager.play('SLIDER_SNAP');
+                        lastWpm = this.wpm;
+                    }
+                    
                     if (this.isPlaying) {
                         this.stop();
                         this.play();
                     }
                 });
                 
-                this.startBtn.addEventListener('click', () => this.start());
-                this.pauseBtn.addEventListener('click', () => this.pause());
-                this.resetBtn.addEventListener('click', () => this.reset());
+                this.startBtn.addEventListener('click', () => {
+                    audioManager.play('BTN_EXECUTE');
+                    this.start();
+                });
+                
+                this.pauseBtn.addEventListener('click', () => {
+                    audioManager.play('BTN_PAUSE');
+                    this.pause();
+                });
+                
+                this.resetBtn.addEventListener('click', () => {
+                    audioManager.play('BTN_RESET');
+                    this.reset();
+                });
                 
                 // Sanitize button
                 const sanitizeBtn = document.getElementById('sanitizeBtn');
-                sanitizeBtn.addEventListener('click', () => this.sanitizeText());
+                sanitizeBtn.addEventListener('click', () => {
+                    audioManager.play('BTN_SANITIZE');
+                    this.sanitizeText();
+                });
                 
                 this.textInput.addEventListener('input', () => this.reset());
                 
-                // Button glitch effect
+                // Button glitch effect (keep existing visual feedback)
                 document.querySelectorAll('.action-btn').forEach(btn => {
                     btn.addEventListener('click', function() {
                         this.style.transform = 'scale(0.95)';
@@ -846,6 +965,9 @@
                 // Show overlay
                 overlay.classList.add('active');
                 
+                // Start hex animation loop sound
+                audioManager.playLoop('HEX_ANIMATION_LOOP');
+                
                 // Calculate grid to fill the textarea width
                 // Approximate: 28px per cell (min-width) + 6px gap = 34px per cell
                 const textareaWidth = this.textInput.offsetWidth - 24; // minus padding
@@ -945,8 +1067,17 @@
             showSanitizedOverlay(originalText, overlay, sanitizeBtn) {
                 const sanitizedOverlay = document.getElementById('sanitizedOverlay');
                 
+                // Stop hex animation loop with fade out
+                audioManager.fadeOutLoop('HEX_ANIMATION_LOOP', 500);
+                
                 // Show and blink SANITIZED text 3 times
                 sanitizedOverlay.classList.add('active');
+                
+                // Play blink sound at each of the 3 blinks
+                // Based on animation: blinks at 10%, 30%, 50% of 1.5s duration
+                setTimeout(() => audioManager.play('SANITIZED_BLINK'), 150);  // First blink
+                setTimeout(() => audioManager.play('SANITIZED_BLINK'), 450);  // Second blink
+                setTimeout(() => audioManager.play('SANITIZED_BLINK'), 750);  // Third blink
                 
                 // After blink animation completes (1.5s), finalize
                 setTimeout(() => {
